@@ -612,6 +612,47 @@ class RequestValidationTests(unittest.TestCase):
                     app._validated_messages(body)
 
 
+class InvalidRequestErrorResponseTests(unittest.IsolatedAsyncioTestCase):
+    class BadJsonRequest:
+        def __init__(self, exc):
+            self.headers = {"authorization": "Bearer mac-test-token"}
+            self._exc = exc
+
+        async def json(self):
+            raise self._exc
+
+    class BadPayloadRequest:
+        def __init__(self, body):
+            self.headers = {"authorization": "Bearer mac-test-token"}
+            self._body = body
+
+        async def json(self):
+            return self._body
+
+    async def test_endpoints_do_not_expose_exception_details_on_invalid_requests(self):
+        requests = [
+            self.BadJsonRequest(json.JSONDecodeError("internal secret detail", "{", 1)),
+            self.BadJsonRequest(ValueError("internal secret detail")),
+            self.BadPayloadRequest({"messages": []}),
+        ]
+        for handler in (app.route_decision, app.chat_completions):
+            for req in requests:
+                with self.subTest(handler=handler.__name__, req=type(req).__name__):
+                    response = await handler(req)
+                    self.assertEqual(response.status_code, 400)
+                    payload = json.loads(response.body)
+                    self.assertEqual(
+                        payload,
+                        {
+                            "error": {
+                                "message": "Invalid request payload",
+                                "type": "invalid_request_error",
+                            }
+                        },
+                    )
+                    self.assertNotIn("internal secret detail", response.body.decode())
+
+
 class AuthorizationTests(unittest.IsolatedAsyncioTestCase):
     class Request:
         def __init__(self, authorization=None):

@@ -1092,10 +1092,10 @@ async def route_decision(request: Request):
     try:
         body = await request.json()
         messages = _validated_messages(body)
-    except (ValueError, json.JSONDecodeError) as exc:
+    except (ValueError, json.JSONDecodeError):
         runtime_metrics["invalid_requests"] += 1
         return JSONResponse(
-            {"error": {"message": str(exc), "type": "invalid_request_error"}},
+            {"error": {"message": "Invalid request payload", "type": "invalid_request_error"}},
             status_code=400,
         )
 
@@ -1513,10 +1513,10 @@ async def chat_completions(request: Request):
     try:
         body = await request.json()
         messages = _validated_messages(body)
-    except (ValueError, json.JSONDecodeError) as exc:
+    except (ValueError, json.JSONDecodeError):
         runtime_metrics["invalid_requests"] += 1
         return JSONResponse(
-            {"error": {"message": str(exc), "type": "invalid_request_error"}},
+            {"error": {"message": "Invalid request payload", "type": "invalid_request_error"}},
             status_code=400,
         )
     req_start = time.monotonic()
